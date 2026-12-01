@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "METTS,jl"
+version: 1.0.0-DEV
+date-released: 2026-12-01
+url: "https://github.com/awietek/METTS.jl"
+license: MIT
+authors:
+  - family-names: Wietek
+    given-names: Alexander
+    orcid: "https://orcid.org/0000-0002-4367-3438"
+
+  - family-names: Sinha
+    given-names: Aritra
+    orcid: "https://orcid.org/0000-0001-8806-3986"
+
+  - family-names: D. Soares
+    given-names: Rafael
+    orcid: "https://orcid.org/0000-0003-0170-2808"
