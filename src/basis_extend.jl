@@ -70,20 +70,22 @@ function extend(psi::MPS, phis::Vector{MPS}; kwargs...)
     # Apply projector
     PrhoP = apply(apply(P, rho), P)
 
+    # Diagonalize the projected density matrix PrhoP to get Bphi, which spans the
+    # part of the right basis of the phis that is orthogonal to the right basis B
+    # of psi. The cutoff is absolute (rho has unit trace): with a relative cutoff,
+    # a tiny tr(PrhoP) lets rounding-noise eigenvalues through, whose eigenvectors
+    # can overlap B and make [B; Bphi] non-orthonormal.
+    # `eigen` always keeps at least one eigenvector, so the extension is skipped
+    # when no eigenvalue lies above the cutoff.
+    extend_here = false
     if norm(PrhoP) > 1E-12
-      # Diagonalize projected density matrix PrhoP
-      # to compute Bphi, which spans part of right basis 
-      # of phis which is orthogonal to right basis of psi
-      D, Bphi = eigen(PrhoP; cutoff, ishermitian=true, righttags="bϕ_$j,Link")
+      D, Bphi, spec = eigen(PrhoP; cutoff, use_absolute_cutoff=true,
+                            ishermitian=true, righttags="bϕ_$j,Link")
+      extend_here = maximum(eigs(spec)) > cutoff
+    end
 
-      ## Test Bphi is ortho to B
-      #O = Bphi*B
-      #if norm(O) > 1E-10
-      #  @show norm(O)
-      #  error("Non-zero overlap of extended basis with original basis")
-      #end
-
-      # Form direct sum of B and Bphi over left index
+    if extend_here
+      # Form direct sum Bx = [B; Bphi] over the left index
       bψ = commonind(B, S)
       bϕ = commonind(Bphi, D)
       if !hasqns(bψ)
@@ -93,14 +95,19 @@ function extend(psi::MPS, phis::Vector{MPS}; kwargs...)
       end
       D1, D2 = directsum_itensors(bψ, bϕ, dag(bx))
       Bx = D1 * B + D2 * Bphi
+
+      # Move the ortho center one site left. Only the B part of Bx is contracted
+      # into psi[j-1] (the Bphi block gets zero weight), so psi is preserved
+      # exactly since psi[j] * dag(B) * B == psi[j], even if Bphi has a small
+      # residual overlap with B.
+      psi[j - 1] = psi[j - 1] * (psi[j] * dag(B)) * dag(D1)
     else
       Bx = B
+      psi[j - 1] = psi[j - 1] * (psi[j] * dag(Bx))
     end
-
-    # Shift ortho center one site left using dag(Bx)
-    # and replace tensor at site j with Bx
-    psi[j - 1] = psi[j - 1] * (psi[j] * dag(Bx))
     psi[j] = Bx
+
+    # Express the phis in the same (extended) basis at site j
     for phi in phis
       phi[j - 1] = phi[j - 1] * (phi[j] * dag(Bx))
       phi[j] = Bx
